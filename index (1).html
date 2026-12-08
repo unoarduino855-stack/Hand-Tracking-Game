@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CHICKEN OUT 3D</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #05070f;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #eef4ff;
+    }
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+      gap: 12px;
+    }
+    .hud-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: rgba(8, 13, 28, 0.72);
+      border: 1px solid rgba(90, 175, 255, 0.28);
+      backdrop-filter: blur(8px);
+      padding: 10px 14px;
+      border-radius: 12px;
+      min-width: 190px;
+    }
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+    }
+    .hud-label {
+      color: #8ba6d6;
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+    .hud-val {
+      color: #ffffff;
+      font-size: 15px;
+    }
+    .bar-wrap {
+      width: 100%;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.08s linear;
+      border-radius: 999px;
+    }
+    #hp-bar {
+      background: linear-gradient(90deg, #ff3b5c, #ff8a3d);
+    }
+    #shield-bar {
+      background: linear-gradient(90deg, #00d2ff, #4efcb8);
+    }
+
+    #top-controls {
+      pointer-events: auto;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .pill-btn {
+      background: rgba(12, 20, 42, 0.85);
+      color: #d8e8ff;
+      border: 1px solid rgba(95, 180, 255, 0.38);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .pill-btn:hover {
+      background: rgba(32, 62, 120, 0.92);
+      border-color: #66c2ff;
+    }
+
+    /* Webcam mini preview */
+    #cam-box {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      width: 176px;
+      height: 132px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid rgba(0, 210, 255, 0.45);
+      background: #070b18;
+      z-index: 12;
+      display: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+    #cam-video {
+      display: none;
+    }
+    #cam-overlay {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #cam-badge {
+      position: absolute;
+      bottom: 6px;
+      left: 8px;
+      right: 8px;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      padding: 3px 6px;
+      border-radius: 6px;
+      background: rgba(5, 10, 24, 0.78);
+      color: #67e8f9;
+    }
+
+    /* Center Banner / Alerts */
+    #banner {
+      position: fixed;
+      top: 22%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: clamp(22px, 4vw, 40px);
+      font-weight: 900;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #ffffff;
+      text-shadow: 0 0 22px rgba(0, 210, 255, 0.85);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      z-index: 15;
+      text-align: center;
+    }
+    #haunt-warning {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(160, 12, 38, 0.88);
+      border: 1px solid #ff5c7a;
+      color: #fff;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      display: none;
+      z-index: 14;
+      box-shadow: 0 0 24px rgba(255, 35, 75, 0.65);
+    }
+
+    /* Start / Game Over Overlay */
+    #menu-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(12, 22, 48, 0.84), rgba(4, 7, 16, 0.95));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 20px;
+    }
+    .menu-card {
+      max-width: 540px;
+      width: 100%;
+      background: rgba(11, 18, 38, 0.92);
+      border: 1px solid rgba(90, 180, 255, 0.35);
+      border-radius: 20px;
+      padding: 28px 26px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+    }
+    .title {
+      font-size: clamp(30px, 5vw, 44px);
+      font-weight: 900;
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, #38bdf8, #4ade80, #facc15);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      color: #9cb6e2;
+      font-size: 14px;
+      line-height: 1.5;
+      margin-bottom: 18px;
+    }
+    .rules-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      text-align: left;
+      margin-bottom: 22px;
+    }
+    .rule-item {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #d6e4ff;
+    }
+    .rule-item strong {
+      display: block;
+      color: #5eead4;
+      font-size: 12px;
+      margin-bottom: 2px;
+      text-transform: uppercase;
+    }
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .primary-btn {
+      width: 100%;
+      padding: 14px 18px;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      cursor: pointer;
+      color: #04101f;
+      background: linear-gradient(90deg, #38bdf8, #4ade80);
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .primary-btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.06);
+    }
+    .secondary-btn {
+      width: 100%;
+      padding: 13px 18px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+      color: #e0f2fe;
+      background: rgba(30, 58, 110, 0.65);
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      transition: 0.15s ease;
+    }
+    .secondary-btn:hover {
+      background: rgba(45, 82, 150, 0.85);
+    }
+    #status-note {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #93c5fd;
+      min-height: 16px;
+    }
+    @media (max-width: 560px) {
+      .rules-grid {
+        grid-template-columns: 1fr;
+      }
+      .hud-group {
+        min-width: 145px;
+        padding: 8px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-group">
+      <div class="hud-row">
+        <span class="hud-label">Wave</span>
+        <span class="hud-val" id="wave-val">1</span>
+      </div>
+      <div class="hud-row">
+        <span class="hud-label">Score</span>
+        <span class="hud-val" id="score-val">0</span>
+      </div>
+      <div class="hud-row">
+        <span class="hud-label">Blasters</span>
+        <span class="hud-val" id="weapon-val">TWIN + SWORD</span>
+      </div>
+    </div>
+
+    <div id="top-controls">
+      <button class="pill-btn" id="mode-toggle-btn" title="Switch between Hand Cam and Mouse/Touch">Mode: Mouse/Touch</button>
+      <button class="pill-btn" id="mute-btn">Sound: ON</button>
+    </div>
+
+    <div class="hud-group">
+      <div class="hud-row">
+        <span class="hud-label">Hull Armor</span>
+        <span class="hud-val" id="hp-text">100%</span>
+      </div>
+      <div class="bar-wrap"><div class="bar-fill" id="hp-bar"></div></div>
+
+      <div class="hud-row" style="margin-top:4px;">
+        <span class="hud-label">Pinch Shield</span>
+        <span class="hud-val" id="shield-text">100%</span>
+      </div>
+      <div class="bar-wrap"><div class="bar-fill" id="shield-bar"></div></div>
+    </div>
+  </div>
+
+  <div id="banner">WAVE 1</div>
+  <div id="haunt-warning">VAMPIRE HAUNTING YOU! PINCH / HOLD SHIELD TO BANISH!</div>
+
+  <!-- Webcam Preview -->
+  <div id="cam-box">
+    <video id="cam-video" playsinline></video>
+    <canvas id="cam-overlay" width="176" height="132"></canvas>
+    <div id="cam-badge">HAND READY</div>
+  </div>
+
+  <!-- Start / Game Over Overlay -->
+  <div id="menu-overlay">
+    <div class="menu-card">
+      <div class="title" id="menu-title">CHICKEN OUT 3D</div>
+      <p class="subtitle" id="menu-subtitle">
+        Steer effortlessly with your hand or mouse through dense 3D obstacle gauntlets, armed zombies, exploding creepers, and haunting vampires.
+      </p>
+
+      <div class="rules-grid">
+        <div class="rule-item">
+          <strong>Easy Wrist / Mouse Steer</strong>
+          Small, relaxed wrist movements (or mouse/touch) steer across the entire 3D tunnel.
+        </div>
+        <div class="rule-item">
+          <strong>Unbreakable Pinch Shield</strong>
+          Pinch <b>Thumb + Index</b> (or hold <b>Click / Space</b>) to raise an unbreakable shield and smash right through obstacles!
+        </div>
+        <div class="rule-item">
+          <strong>Guns, Blasters & Sword</strong>
+          Auto-firing nose gun, twin/quad blasters, and a close-range plasma sword slice through enemies.
+        </div>
+        <div class="rule-item">
+          <strong>Zombies, Creepers & Vampires</strong>
+          Shielded zombies block light shots, Creepers detonate nearby, and Vampires haunt you until you raise your Pinch Shield!
+        </div>
+      </div>
+
+      <div class="btn-stack">
+        <button class="primary-btn" id="start-hand-btn">PLAY WITH HAND CAMERA</button>
+        <button class="secondary-btn" id="start-mouse-btn">PLAY WITH MOUSE / TOUCH</button>
+      </div>
+      <div id="status-note"></div>
+    </div>
+  </div>
+
+  <!-- Three.js & MediaPipe Hands (with automatic fallback if offline) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      if (typeof THREE === 'undefined') {
+        document.getElementById('status-note').textContent =
+          'Three.js could not load from CDN. Please check your internet connection and reload.';
+        return;
+      }
+
+      // ---------- AUDIO SYNTHESIZER (No external files needed) ----------
+      const AudioFX = {
+        ctx: null,
+        muted: false,
+        init() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+        tone(freq, endFreq, dur, type = 'sawtooth', vol = 0.08) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        },
+        shoot() { this.tone(760, 220, 0.07, 'square', 0.035); },
+        smash() { this.tone(180, 48, 0.22, 'sawtooth', 0.14); },
+        slash() { this.tone(520, 980, 0.1, 'triangle', 0.09); },
+        hit() { this.tone(130, 40, 0.28, 'sawtooth', 0.16); },
+        banish() { this.tone(420, 1280, 0.3, 'sine', 0.12); },
+        powerup() { this.tone(440, 880, 0.22, 'triangle', 0.11); },
+        wave() {
+          this.tone(330, 440, 0.16, 'triangle', 0.1);
+          setTimeout(() => this.tone(440, 660, 0.24, 'triangle', 0.1), 130);
+        }
+      };
+
+      // ---------- DOM REFERENCES ----------
+      const canvas = document.getElementById('game-canvas');
+      const menuOverlay = document.getElementById('menu-overlay');
+      const menuTitle = document.getElementById('menu-title');
+      const menuSubtitle = document.getElementById('menu-subtitle');
+      const statusNote = document.getElementById('status-note');
+      const startHandBtn = document.getElementById('start-hand-btn');
+      const startMouseBtn = document.getElementById('start-mouse-btn');
+      const modeToggleBtn = document.getElementById('mode-toggle-btn');
+      const muteBtn = document.getElementById('mute-btn');
+      const bannerEl = document.getElementById('banner');
+      const hauntWarnEl = document.getElementById('haunt-warning');
+
+      const waveValEl = document.getElementById('wave-val');
+      const scoreValEl = document.getElementById('score-val');
+      const weaponValEl = document.getElementById('weapon-val');
+      const hpTextEl = document.getElementById('hp-text');
+      const hpBarEl = document.getElementById('hp-bar');
+      const shieldTextEl = document.getElementById('shield-text');
+      const shieldBarEl = document.getElementById('shield-bar');
+
+      const camBox = document.getElementById('cam-box');
+      const camVideo = document.getElementById('cam-video');
+      const camOverlay = document.getElementById('cam-overlay');
+      const camCtx = camOverlay.getContext('2d');
+      const camBadge = document.getElementById('cam-badge');
+
+      // ---------- THREE.JS SCENE SETUP ----------
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x050814);
+      scene.fog = new THREE.FogExp2(0x050814, 0.0145);
+
+      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 160);
+      camera.position.set(0, 3.8, 11.5);
+      camera.lookAt(0, 1.4, -18);
+
+      // Lights
+      const hemiLight = new THREE.HemisphereLight(0x88ccff, 0x162038, 1.15);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.3);
+      dirLight.position.set(8, 18, 12);
+      scene.add(dirLight);
+
+      const shipGlowLight = new THREE.PointLight(0x38bdf8, 2.2, 14);
+      scene.add(shipGlowLight);
+
+      // Tunnel Environment (Floor Grid, Ceiling Grid, Side Rails)
+      const TUNNEL_W = 11.5;
+      const TUNNEL_H = 6.8;
+
+      const gridFloor = new THREE.GridHelper(160, 40, 0x0ea5e9, 0x12264a);
+      gridFloor.position.set(0, 0, -65);
+      scene.add(gridFloor);
+
+      const gridCeil = new THREE.GridHelper(160, 40, 0x6366f1, 0x101c3b);
+      gridCeil.position.set(0, TUNNEL_H, -65);
+      scene.add(gridCeil);
+
+      // Side neon guide beams
+      const railGeo = new THREE.BoxGeometry(0.16, 0.16, 160);
+      const railMat = new THREE.MeshBasicMaterial({ color: 0x1d4ed8 });
+      [
+        [-TUNNEL_W / 2, 0.2],
+        [TUNNEL_W / 2, 0.2],
+        [-TUNNEL_W / 2, TUNNEL_H - 0.2],
+        [TUNNEL_W / 2, TUNNEL_H - 0.2]
+      ].forEach(([rx, ry]) => {
+        const rail = new THREE.Mesh(railGeo, railMat);
+        rail.position.set(rx, ry, -65);
+        scene.add(rail);
+      });
+
+      // ---------- PLAYER 3D CRAFT (With Gun, Blasters, Energy Sword & Unbreakable Pinch Shield) ----------
+      const playerGroup = new THREE.Group();
+      playerGroup.position.set(0, 1.8, 3.5);
+      scene.add(playerGroup);
+
+      // Fuselage
+      const hullMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        metalness: 0.65,
+        roughness: 0.25
+      });
+      const accentMat = new THREE.MeshStandardMaterial({
+        color: 0x0ea5e9,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.65,
+        metalness: 0.4,
+        roughness: 0.3
+      });
+
+      const bodyMesh = new THREE.Mesh(new THREE.ConeGeometry(0.65, 2.2, 6), hullMat);
+      bodyMesh.rotation.x = -Math.PI / 2;
+      playerGroup.add(bodyMesh);
+
+      const cockpitMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 14, 12),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.8 })
+      );
+      cockpitMesh.scale.set(0.85, 0.65, 1.5);
+      cockpitMesh.position.set(0, 0.26, -0.15);
+      playerGroup.add(cockpitMesh);
+
+      // Swept Wings
+      const wingGeo = new THREE.BoxGeometry(2.5, 0.1, 0.75);
+      const wingMesh = new THREE.Mesh(wingGeo, accentMat);
+      wingMesh.position.set(0, -0.05, 0.3);
+      playerGroup.add(wingMesh);
+
+      // Nose Pulse Gun + Twin Wing Blasters
+      const barrelMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.2 });
+      const noseGun = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.85, 8), barrelMat);
+      noseGun.rotation.x = Math.PI / 2;
+      noseGun.position.set(0, -0.1, -1.1);
+      playerGroup.add(noseGun);
+
+      const leftBlaster = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.9, 8), barrelMat);
+      leftBlaster.rotation.x = Math.PI / 2;
+      leftBlaster.position.set(-1.05, -0.05, -0.15);
+      playerGroup.add(leftBlaster);
+
+      const rightBlaster = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.9, 8), barrelMat);
+      rightBlaster.rotation.x = Math.PI / 2;
+      rightBlaster.position.set(1.05, -0.05, -0.15);
+      playerGroup.add(rightBlaster);
+
+      // 3D Plasma Energy Sword mounted on right wing
+      const swordPivot = new THREE.Group();
+      swordPivot.position.set(1.25, 0.05, -0.2);
+      playerGroup.add(swordPivot);
+
+      const swordHilt = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 0.35, 8),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8 })
+      );
+      swordHilt.rotation.x = Math.PI / 2;
+      swordPivot.add(swordHilt);
+
+      const swordBlade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.14, 1.55),
+        new THREE.MeshBasicMaterial({ color: 0x4ade80 })
+      );
+      swordBlade.position.set(0, 0, -0.92);
+      swordPivot.add(swordBlade);
+
+      // Unbreakable Geodesic Pinch Shield Sphere
+      const shieldGeo = new THREE.IcosahedronGeometry(1.78, 2);
+      const shieldMat = new THREE.MeshBasicMaterial({
+        color: 0x22d3ee,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.0
+      });
+      const shieldSphere = new THREE.Mesh(shieldGeo, shieldMat);
+      playerGroup.add(shieldSphere);
+
+      const shieldCoreMat = new THREE.MeshBasicMaterial({
+        color: 0x06b6d4,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false
+      });
+      const shieldCore = new THREE.Mesh(new THREE.SphereGeometry(1.72, 20, 16), shieldCoreMat);
+      playerGroup.add(shieldCore);
+
+      // ---------- GAME STATE ----------
+      const state = {
+        running: false,
+        useHand: false,
+        handReady: false,
+        wave: 1,
+        score: 0,
+        hp: 100,
+        shieldEnergy: 100,
+        shieldActive: false,
+        pinchDetected: false,
+        pointerDown: false,
+        spaceDown: false,
+        targetX: 0,
+        targetY: 1.8,
+        curX: 0,
+        curY: 1.8,
+        weaponLevel: 1, // 1 = Twin + Gun, 2 = Quad Blasters
+        fireTimer: 0,
+        swordSwingTimer: 0,
+        waveProgress: 0,
+        waveLength: 26,
+        spawnTimer: 0,
+        shake: 0,
+        hauntingVampire: null
+      };
+
+      const entities = {
+        bullets: [],
+        obstacles: [],
+        enemies: [],
+        pickups: [],
+        particles: []
+      };
+
+      function showBanner(text, color = '#ffffff') {
+        bannerEl.textContent = text;
+        bannerEl.style.color = color;
+        bannerEl.style.opacity = '1';
+        clearTimeout(bannerEl._timer);
+        bannerEl._timer = setTimeout(() => {
+          bannerEl.style.opacity = '0';
+        }, 1500);
+      }
+
+      function clearEntities() {
+        for (const key of Object.keys(entities)) {
+          for (const obj of entities[key]) {
+            if (obj.mesh) scene.remove(obj.mesh);
+            if (obj.tether) scene.remove(obj.tether);
+          }
+          entities[key].length = 0;
+        }
+        state.hauntingVampire = null;
+        hauntWarnEl.style.display = 'none';
+      }
+
+      // ---------- PARTICLE BURSTS ----------
+      const particleGeo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+      function spawnExplosion(pos, colorHex, count = 14) {
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+        for (let i = 0; i < count; i++) {
+          const m = new THREE.Mesh(particleGeo, mat);
+          m.position.copy(pos);
+          scene.add(m);
+          entities.particles.push({
+            mesh: m,
+            vel: new THREE.Vector3(
+              (Math.random() - 0.5) * 14,
+              (Math.random() - 0.3) * 14,
+              (Math.random() - 0.5) * 14
+            ),
+            life: 0.45 + Math.random() * 0.3
+          });
+        }
+      }
+
+      // ---------- SPAWNERS (Obstacles, Armed Zombies, Creepers, Haunting Vampires, Pickups) ----------
+      function spawnObstacle(isWaveWall = false) {
+        if (isWaveWall) {
+          // Dense crystalline barrier across the tunnel that encourages Pinch Shield smash!
+          const cols = 4;
+          const gapCol = Math.floor(Math.random() * cols);
+          const colW = (TUNNEL_W - 1.2) / cols;
+          for (let c = 0; c < cols; c++) {
+            if (c === gapCol && Math.random() < 0.55) continue; // small gap or full pinch smash wall
+            const x = -((TUNNEL_W - 1.2) / 2) + colW * (c + 0.5);
+            const h = TUNNEL_H - 0.8;
+            const geo = new THREE.BoxGeometry(colW - 0.25, h, 1.1);
+            const mat = new THREE.MeshStandardMaterial({
+              color: 0xf43f5e,
+              emissive: 0xbe123c,
+              emissiveIntensity: 0.55,
+              roughness: 0.2
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, h / 2 + 0.2, -92);
+            scene.add(mesh);
+            entities.obstacles.push({
+              mesh,
+              hx: (colW - 0.25) * 0.5,
+              hy: h * 0.5,
+              hz: 0.55,
+              rotSpeed: 0
+            });
+          }
+          return;
+        }
+
+        const kind = Math.floor(Math.random() * 3);
+        let mesh, hx, hy, hz, rotSpeed = 0;
+
+        if (kind === 0) {
+          // Tall Laser Pillar
+          const h = 3.6 + Math.random() * 2.6;
+          mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(1.15, h, 1.15),
+            new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xc2410c, emissiveIntensity: 0.5 })
+          );
+          const fromTop = Math.random() < 0.45;
+          mesh.position.set(
+            (Math.random() - 0.5) * (TUNNEL_W - 2.0),
+            fromTop ? TUNNEL_H - h / 2 : h / 2,
+            -90
+          );
+          hx = 0.58; hy = h / 2; hz = 0.58;
+        } else if (kind === 1) {
+          // Horizontal Beam Gate
+          const w = 4.2 + Math.random() * 3.0;
+          mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(w, 0.95, 0.95),
+            new THREE.MeshStandardMaterial({ color: 0xeab308, emissive: 0xa16207, emissiveIntensity: 0.55 })
+          );
+          mesh.position.set(
+            (Math.random() - 0.5) * (TUNNEL_W - w),
+            1.1 + Math.random() * (TUNNEL_H - 2.2),
+            -90
+          );
+          hx = w / 2; hy = 0.48; hz = 0.48;
+        } else {
+          // Rotating Crystal Cluster
+          mesh = new THREE.Mesh(
+            new THREE.OctahedronGeometry(1.25, 0),
+            new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.65 })
+          );
+          mesh.position.set(
+            (Math.random() - 0.5) * (TUNNEL_W - 2.4),
+            1.4 + Math.random() * (TUNNEL_H - 2.8),
+            -90
+          );
+          hx = 0.95; hy = 0.95; hz = 0.95;
+          rotSpeed = 2.4;
+        }
+
+        scene.add(mesh);
+        entities.obstacles.push({ mesh, hx, hy, hz, rotSpeed });
+      }
+
+      function spawnZombie() {
+        const g = new THREE.Group();
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.6 });
+        const shirtMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.7 });
+
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.25, 0.55), shirtMat);
+        torso.position.y = 1.1;
+        g.add(torso);
+
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), skinMat);
+        head.position.y = 2.12;
+        g.add(head);
+
+        // Zombie's Cursed 3D Sword
+        const zSword = new THREE.Mesh(
+          new THREE.BoxGeometry(0.12, 1.35, 0.22),
+          new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+        );
+        zSword.position.set(0.72, 1.45, 0.35);
+        zSword.rotation.x = 0.45;
+        g.add(zSword);
+
+        // Zombie's Frontal Energy Shield (blocks single light shots!)
+        const hasShield = Math.random() < Math.min(0.35 + state.wave * 0.08, 0.8);
+        let zShield = null;
+        if (hasShield) {
+          zShield = new THREE.Mesh(
+            new THREE.BoxGeometry(1.05, 1.35, 0.14),
+            new THREE.MeshStandardMaterial({
+              color: 0x38bdf8,
+              emissive: 0x0284c7,
+              emissiveIntensity: 0.7,
+              transparent: true,
+              opacity: 0.75
+            })
+          );
+          zShield.position.set(-0.25, 1.25, 0.55);
+          g.add(zShield);
+        }
+
+        g.position.set((Math.random() - 0.5) * (TUNNEL_W - 2.2), 0.1, -90);
+        scene.add(g);
+
+        entities.enemies.push({
+          type: 'zombie',
+          mesh: g,
+          zShield,
+          hasShield,
+          hp: hasShield ? 4 : 2,
+          radius: 1.05,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      function spawnCreeper() {
+        const g = new THREE.Group();
+        const creeperMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.5 });
+
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.45, 0.65), creeperMat);
+        body.position.y = 1.0;
+        g.add(body);
+
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), creeperMat);
+        head.position.y = 2.15;
+        g.add(head);
+
+        // Dark Creeper face eyes/mouth
+        const faceMat = new THREE.MeshBasicMaterial({ color: 0x052e16 });
+        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.06), faceMat);
+        eyeL.position.set(-0.2, 2.25, 0.44);
+        const eyeR = eyeL.clone();
+        eyeR.position.x = 0.2;
+        const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.06), faceMat);
+        mouth.position.set(0, 1.96, 0.44);
+        g.add(eyeL, eyeR, mouth);
+
+        g.position.set((Math.random() - 0.5) * (TUNNEL_W - 2.2), 0.1, -90);
+        scene.add(g);
+
+        entities.enemies.push({
+          type: 'creeper',
+          mesh: g,
+          bodyMat: creeperMat,
+          hp: 3,
+          radius: 1.0,
+          fuse: 0,
+          phase: Math.random() * 6.28
+        });
+      }
+
+      function spawnVampire() {
+        const g = new THREE.Group();
+        const cloakMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.4 });
+        const body = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.85, 6), cloakMat);
+        body.position.y = 1.0;
+        g.add(body);
+
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42, 12, 10),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0 })
+        );
+        head.position.y = 2.05;
+        g.add(head);
+
+        // Glowing crimson eyes
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff1e42 });
+        const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), eyeMat);
+        e1.position.set(-0.14, 2.1, 0.36);
+        const e2 = e1.clone();
+        e2.position.x = 0.14;
+        g.add(e1, e2);
+
+        // Bat wings
+        const wingMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0x450a0a });
+        const wL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.08), wingMat);
+        wL.position.set(-0.85, 1.45, -0.1);
+        const wR = wL.clone();
+        wR.position.x = 0.85;
+        g.add(wL, wR);
+
+        g.position.set((Math.random() - 0.5) * (TUNNEL_W - 3.0), 2.8, -88);
+        scene.add(g);
+
+        // Crimson haunting tether line
+        const tetherGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(),
+          new THREE.Vector3()
+        ]);
+        const tetherMat = new THREE.LineBasicMaterial({ color: 0xff1e42 });
+        const tether = new THREE.Line(tetherGeo, tetherMat);
+        tether.visible = false;
+        scene.add(tether);
+
+        entities.enemies.push({
+          type: 'vampire',
+          mesh: g,
+          wL,
+          wR,
+          tether,
+          hp: 4,
+          radius: 1.0,
+          haunting: false,
+          phase: Math.random() * 6.28
+        });
+      }
+
+      function spawnPickup() {
+        const mesh = new THREE.Mesh(
+          new THREE.TorusGeometry(0.55, 0.16, 10, 20),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+        );
+        mesh.position.set(
+          (Math.random() - 0.5) * (TUNNEL_W - 2.4),
+          1.4 + Math.random() * (TUNNEL_H - 2.6),
+          -90
+        );
+        scene.add(mesh);
+        entities.pickups.push({ mesh });
+      }
+
+      // ---------- PLAYER FIRING ----------
+      const bulletGeo = new THREE.SphereGeometry(0.14, 8, 8);
+      const bulletMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const quadMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+
+      function fireWeapons() {
+        AudioFX.shoot();
+        const px = playerGroup.position.x;
+        const py = playerGroup.position.y;
+        const pz = playerGroup.position.z - 1.2;
+
+        const offsets =
+          state.weaponLevel >= 2
+            ? [
+                [0, 0.1, true],
+                [-1.05, -0.05, true],
+                [1.05, -0.05, true],
+                [-0.55, 0.15, true],
+                [0.55, 0.15, true]
+              ]
+            : [
+                [0, 0.05, false],
+                [-1.05, -0.05, false],
+                [1.05, -0.05, false]
+              ];
+
+        for (const [ox, oy, heavy] of offsets) {
+          const b = new THREE.Mesh(bulletGeo, heavy ? quadMat : bulletMat);
+          b.position.set(px + ox, py + oy, pz);
+          scene.add(b);
+          entities.bullets.push({
+            mesh: b,
+            heavy,
+            velZ: -64
+          });
+        }
+      }
+
+      // ---------- WEBCAM HAND TRACKING (Effortless Wrist Reach + Thumb-Index Pinch) ----------
+      let mpHands = null;
+      let camRunning = false;
+
+      async function enableHandCamera() {
+        if (typeof Hands === 'undefined') {
+          statusNote.textContent = 'Hand tracking library unavailable offline — switched to Mouse/Touch!';
+          state.useHand = false;
+          modeToggleBtn.textContent = 'Mode: Mouse/Touch';
+          return false;
+        }
+        try {
+          statusNote.textContent = 'Requesting webcam access...';
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { width: 320, height: 240, facingMode: 'user' },
+            audio: false
+          });
+          camVideo.srcObject = stream;
+          await camVideo.play();
+
+          if (!mpHands) {
+            mpHands = new Hands({
+              locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+            });
+            mpHands.setOptions({
+              maxNumHands: 1,
+              modelComplexity: 0,
+              minDetectionConfidence: 0.55,
+              minTrackingConfidence: 0.55
+            });
+            mpHands.onResults(onHandResults);
+          }
+
+          camRunning = true;
+          state.useHand = true;
+          camBox.style.display = 'block';
+          modeToggleBtn.textContent = 'Mode: Hand Cam';
+          statusNote.textContent = '';
+
+          const pump = async () => {
+            if (!camRunning) return;
+            if (camVideo.readyState >= 2) {
+              await mpHands.send({ image: camVideo });
+            }
+            requestAnimationFrame(pump);
+          };
+          requestAnimationFrame(pump);
+          return true;
+        } catch (err) {
+          statusNote.textContent = 'Camera blocked or unavailable — playing with Mouse/Touch instead!';
+          state.useHand = false;
+          camBox.style.display = 'none';
+          modeToggleBtn.textContent = 'Mode: Mouse/Touch';
+          return false;
+        }
+      }
+
+      function onHandResults(results) {
+        camCtx.save();
+        camCtx.clearRect(0, 0, camOverlay.width, camOverlay.height);
+        camCtx.translate(camOverlay.width, 0);
+        camCtx.scale(-1, 1);
+        camCtx.drawImage(results.image, 0, 0, camOverlay.width, camOverlay.height);
+
+        if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+          const lm = results.multiHandLandmarks[0];
+          state.handReady = true;
+
+          // Palm center average (wrist + MCP joints) for ultra-stable steering
+          const palmX = (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5;
+          const palmY = (lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 5;
+
+          // Reach Boost (1.95x): relaxed wrist movement maps to full 3D tunnel width/height
+          const REACH_BOOST = 1.95;
+          const mirroredNormX = 0.5 - palmX; // natural mirror
+          const normY = 0.5 - palmY;
+
+          const clampedX = Math.max(-0.5, Math.min(0.5, mirroredNormX * REACH_BOOST));
+          const clampedY = Math.max(-0.5, Math.min(0.5, normY * REACH_BOOST));
+
+          state.targetX = clampedX * (TUNNEL_W - 1.8);
+          state.targetY = 0.85 + (clampedY + 0.5) * (TUNNEL_H - 1.6);
+
+          // Thumb tip (#4) & Index tip (#8) pinch detection
+          const dx = lm[4].x - lm[8].x;
+          const dy = lm[4].y - lm[8].y;
+          const pinchDist = Math.hypot(dx, dy);
+          // Normalize against hand scale (#0 to #9)
+          const handScale = Math.max(0.08, Math.hypot(lm[0].x - lm[9].x, lm[0].y - lm[9].y));
+          state.pinchDetected = pinchDist / handScale < 0.42;
+
+          // Draw visual indicators on mini preview
+          const tx = lm[4].x * camOverlay.width;
+          const ty = lm[4].y * camOverlay.height;
+          const ix = lm[8].x * camOverlay.width;
+          const iy = lm[8].y * camOverlay.height;
+
+          camCtx.strokeStyle = state.pinchDetected ? '#4ade80' : '#38bdf8';
+          camCtx.lineWidth = 3;
+          camCtx.beginPath();
+          camCtx.moveTo(tx, ty);
+          camCtx.lineTo(ix, iy);
+          camCtx.stroke();
+
+          camBadge.textContent = state.pinchDetected ? 'PINCH SHIELD ACTIVE!' : 'HAND TRACKING';
+          camBadge.style.color = state.pinchDetected ? '#4ade80' : '#67e8f9';
+        } else {
+          state.handReady = false;
+          state.pinchDetected = false;
+          camBadge.textContent = 'SHOW HAND TO CAM';
+          camBadge.style.color = '#fbbf24';
+        }
+        camCtx.restore();
+      }
+
+      // ---------- MOUSE / TOUCH / KEYBOARD FALLBACK ----------
+      function updatePointerTarget(clientX, clientY) {
+        if (state.useHand && state.handReady) return;
+        const nx = (clientX / window.innerWidth) * 2 - 1;
+        const ny = 1 - (clientY / window.innerHeight) * 2;
+        state.targetX = Math.max(-1, Math.min(1, nx * 1.15)) * ((TUNNEL_W - 1.8) / 2);
+        state.targetY = 0.85 + ((Math.max(-1, Math.min(1, ny * 1.15)) + 1) / 2) * (TUNNEL_H - 1.6);
+      }
+
+      window.addEventListener('pointermove', (e) => updatePointerTarget(e.clientX, e.clientY));
+      window.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+        state.pointerDown = true;
+        updatePointerTarget(e.clientX, e.clientY);
+      });
+      window.addEventListener('pointerup', () => {
+        state.pointerDown = false;
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') state.spaceDown = true;
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') state.spaceDown = false;
+      });
+
+      // ---------- START / RESET ----------
+      async function startGame(preferHand) {
+        AudioFX.init();
+        clearEntities();
+
+        state.wave = 1;
+        state.score = 0;
+        state.hp = 100;
+        state.shieldEnergy = 100;
+        state.weaponLevel = 1;
+        state.waveProgress = 0;
+        state.waveLength = 24;
+        state.spawnTimer = 0.4;
+        state.curX = 0;
+        state.curY = 1.8;
+        state.targetX = 0;
+        state.targetY = 1.8;
+
+        if (preferHand) {
+          await enableHandCamera();
+        } else {
+          state.useHand = false;
+          camBox.style.display = 'none';
+          modeToggleBtn.textContent = 'Mode: Mouse/Touch';
+        }
+
+        menuOverlay.style.display = 'none';
+        state.running = true;
+        showBanner('WAVE 1 — SMASH THROUGH!', '#38bdf8');
+        AudioFX.wave();
+      }
+
+      function endGame() {
+        state.running = false;
+        hauntWarnEl.style.display = 'none';
+        menuTitle.textContent = 'GAME OVER';
+        menuSubtitle.textContent = `You reached Wave ${state.wave} with a final score of ${Math.floor(state.score).toLocaleString()}!`;
+        startHandBtn.textContent = 'PLAY AGAIN (HAND CAMERA)';
+        startMouseBtn.textContent = 'PLAY AGAIN (MOUSE / TOUCH)';
+        menuOverlay.style.display = 'flex';
+      }
+
+      startHandBtn.addEventListener('click', () => startGame(true));
+      startMouseBtn.addEventListener('click', () => startGame(false));
+
+      modeToggleBtn.addEventListener('click', async () => {
+        if (state.useHand) {
+          state.useHand = false;
+          camBox.style.display = 'none';
+          modeToggleBtn.textContent = 'Mode: Mouse/Touch';
+        } else {
+          await enableHandCamera();
+        }
+      });
+
+      muteBtn.addEventListener('click', () => {
+        AudioFX.muted = !AudioFX.muted;
+        muteBtn.textContent = AudioFX.muted ? 'Sound: OFF' : 'Sound: ON';
+      });
+
+      // ---------- MAIN SIMULATION LOOP ----------
+      let lastTime = performance.now();
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        // Scroll tunnel grids
+        const forwardSpeed = state.running ? 24 + state.wave * 2.2 : 8;
+        gridFloor.position.z += forwardSpeed * dt;
+        if (gridFloor.position.z > -45) gridFloor.position.z -= 20;
+        gridCeil.position.z = gridFloor.position.z;
+
+        if (!state.running) {
+          renderer.render(scene, camera);
+          return;
+        }
+
+        // Smooth adaptive steering (anti-jitter)
+        const lerpFactor = 1 - Math.exp(-14 * dt);
+        state.curX += (state.targetX - state.curX) * lerpFactor;
+        state.curY += (state.targetY - state.curY) * lerpFactor;
+
+        const bankAngle = (state.curX - playerGroup.position.x) * -2.2;
+        playerGroup.position.set(state.curX, state.curY, 3.5);
+        playerGroup.rotation.z += (bankAngle - playerGroup.rotation.z) * 0.2;
+        shipGlowLight.position.set(state.curX, state.curY + 0.6, 3.2);
+
+        // Unbreakable Pinch Shield logic
+        const wantsShield = state.pinchDetected || state.pointerDown || state.spaceDown;
+        if (wantsShield && state.shieldEnergy > 2) {
+          state.shieldActive = true;
+          state.shieldEnergy = Math.max(0, state.shieldEnergy - 22 * dt);
+        } else {
+          state.shieldActive = false;
+          state.shieldEnergy = Math.min(100, state.shieldEnergy + 18 * dt);
+        }
+
+        // Animate Shield Sphere
+        shieldSphere.rotation.y += 2.4 * dt;
+        shieldSphere.rotation.x += 1.3 * dt;
+        const targetOpacity = state.shieldActive ? 0.65 : 0.0;
+        shieldMat.opacity += (targetOpacity - shieldMat.opacity) * 0.28;
+        shieldCoreMat.opacity = shieldMat.opacity * 0.28;
+
+        // Auto-Fire Guns & Blasters
+        state.fireTimer -= dt;
+        if (state.fireTimer <= 0) {
+          fireWeapons();
+          state.fireTimer = state.weaponLevel >= 2 ? 0.14 : 0.19;
+        }
+
+        // Plasma Sword close-range auto-slash
+        if (state.swordSwingTimer > 0) {
+          state.swordSwingTimer -= dt;
+          swordPivot.rotation.y = Math.sin(state.swordSwingTimer * 26) * 1.4;
+        } else {
+          swordPivot.rotation.y = 0;
+        }
+
+        // Wave Progression & Spawning
+        state.waveProgress += dt;
+        state.spawnTimer -= dt;
+        if (state.spawnTimer <= 0) {
+          const density = Math.max(0.32, 0.78 - state.wave * 0.045);
+          state.spawnTimer = density;
+
+          // Near end of wave, spawn dense crystalline walls to smash through!
+          if (state.waveProgress > state.waveLength - 5) {
+            spawnObstacle(true);
+            state.spawnTimer = 1.15;
+          } else {
+            const roll = Math.random();
+            if (roll < 0.46) {
+              spawnObstacle(false);
+            } else if (roll < 0.72) {
+              spawnZombie();
+            } else if (roll < 0.88) {
+              spawnCreeper();
+            } else if (roll < 0.96) {
+              spawnVampire();
+            } else {
+              spawnPickup();
+            }
+          }
+        }
+
+        if (state.waveProgress >= state.waveLength) {
+          state.wave += 1;
+          state.waveProgress = 0;
+          state.waveLength = 24 + state.wave * 2;
+          state.hp = Math.min(100, state.hp + 15);
+          state.shieldEnergy = 100;
+          showBanner(`WAVE ${state.wave}`, '#4ade80');
+          AudioFX.wave();
+        }
+
+        // Update Bullets
+        for (let i = entities.bullets.length - 1; i >= 0; i--) {
+          const b = entities.bullets[i];
+          b.mesh.position.z += b.velZ * dt;
+          if (b.mesh.position.z < -95) {
+            scene.remove(b.mesh);
+            entities.bullets.splice(i, 1);
+          }
+        }
+
+        // Update Obstacles
+        for (let i = entities.obstacles.length - 1; i >= 0; i--) {
+          const ob = entities.obstacles[i];
+          ob.mesh.position.z += forwardSpeed * dt;
+          if (ob.rotSpeed) {
+            ob.mesh.rotation.y += ob.rotSpeed * dt;
+            ob.mesh.rotation.x += ob.rotSpeed * 0.6 * dt;
+          }
+
+          // Bullet hits obstacle (sparks)
+          for (let j = entities.bullets.length - 1; j >= 0; j--) {
+            const b = entities.bullets[j];
+            if (
+              Math.abs(b.mesh.position.x - ob.mesh.position.x) < ob.hx + 0.2 &&
+              Math.abs(b.mesh.position.y - ob.mesh.position.y) < ob.hy + 0.2 &&
+              Math.abs(b.mesh.position.z - ob.mesh.position.z) < ob.hz + 0.4
+            ) {
+              scene.remove(b.mesh);
+              entities.bullets.splice(j, 1);
+              break;
+            }
+          }
+
+          // Player collision with obstacle
+          const hitX = Math.abs(playerGroup.position.x - ob.mesh.position.x) < ob.hx + 0.75;
+          const hitY = Math.abs(playerGroup.position.y - ob.mesh.position.y) < ob.hy + 0.65;
+          const hitZ = Math.abs(playerGroup.position.z - ob.mesh.position.z) < ob.hz + 0.85;
+
+          if (hitX && hitY && hitZ) {
+            if (state.shieldActive) {
+              // Unbreakable Pinch Shield smashes straight through!
+              spawnExplosion(ob.mesh.position, 0x38bdf8, 18);
+              AudioFX.smash();
+              state.score += 150;
+              state.shieldEnergy = Math.min(100, state.shieldEnergy + 12);
+              state.shake = 0.22;
+              scene.remove(ob.mesh);
+              entities.obstacles.splice(i, 1);
+              continue;
+            } else {
+              spawnExplosion(ob.mesh.position, 0xf43f5e, 16);
+              AudioFX.hit();
+              state.hp = Math.max(0, state.hp - 24);
+              state.shake = 0.35;
+              scene.remove(ob.mesh);
+              entities.obstacles.splice(i, 1);
+              if (state.hp <= 0) {
+                endGame();
+                return;
+              }
+              continue;
+            }
+          }
+
+          if (ob.mesh.position.z > 14) {
+            scene.remove(ob.mesh);
+            entities.obstacles.splice(i, 1);
+          }
+        }
+
+        // Update Enemies (Armed Zombies, Creepers, Haunting Vampires)
+        let activeHaunt = false;
+
+        for (let i = entities.enemies.length - 1; i >= 0; i--) {
+          const en = entities.enemies[i];
+          en.phase += dt * 5;
+
+          if (en.type === 'zombie') {
+            en.mesh.position.z += (forwardSpeed * 0.88) * dt;
+            en.mesh.position.x += Math.sin(en.phase) * 1.4 * dt;
+          } else if (en.type === 'creeper') {
+            en.mesh.position.z += (forwardSpeed * 0.94) * dt;
+            en.mesh.position.y = 0.1 + Math.abs(Math.sin(en.phase * 1.4)) * 0.25;
+            const distToPlayer = en.mesh.position.distanceTo(playerGroup.position);
+            if (distToPlayer < 8.5) {
+              en.fuse += dt;
+              en.bodyMat.emissive.setHex(Math.floor(en.fuse * 14) % 2 === 0 ? 0xffffff : 0x000000);
+              if (en.fuse > 0.75) {
+                // Creeper detonates!
+                spawnExplosion(en.mesh.position, 0x4ade80, 22);
+                AudioFX.smash();
+                if (!state.shieldActive && distToPlayer < 4.5) {
+                  state.hp = Math.max(0, state.hp - 26);
+                  state.shake = 0.4;
+                }
+                scene.remove(en.mesh);
+                entities.enemies.splice(i, 1);
+                if (state.hp <= 0) { endGame(); return; }
+                continue;
+              }
+            }
+          } else if (en.type === 'vampire') {
+            // Flap bat wings
+            en.wL.rotation.z = Math.sin(en.phase * 2.4) * 0.55;
+            en.wR.rotation.z = -en.wL.rotation.z;
+
+            if (en.mesh.position.z < -4.5) {
+              en.mesh.position.z += (forwardSpeed * 0.95) * dt;
+            } else {
+              // Hover and haunt player!
+              en.haunting = true;
+              en.mesh.position.x += (playerGroup.position.x - en.mesh.position.x) * 1.8 * dt;
+              en.mesh.position.y += (playerGroup.position.y + 1.3 - en.mesh.position.y) * 2.0 * dt;
+            }
+
+            if (en.haunting) {
+              if (state.shieldActive) {
+                // Unbreakable Pinch Shield repels and vaporizes haunting Vampire!
+                spawnExplosion(en.mesh.position, 0xff1e42, 24);
+                AudioFX.banish();
+                showBanner('VAMPIRE BANISHED!', '#f43f5e');
+                state.score += 350;
+                state.shieldEnergy = Math.min(100, state.shieldEnergy + 18);
+                scene.remove(en.tether);
+                scene.remove(en.mesh);
+                entities.enemies.splice(i, 1);
+                continue;
+              } else {
+                activeHaunt = true;
+                en.tether.visible = true;
+                const pts = en.tether.geometry.attributes.position;
+                pts.setXYZ(0, en.mesh.position.x, en.mesh.position.y + 1.2, en.mesh.position.z);
+                pts.setXYZ(1, playerGroup.position.x, playerGroup.position.y, playerGroup.position.z);
+                pts.needsUpdate = true;
+
+                // Drain hull and pull slightly while haunting
+                state.hp = Math.max(0, state.hp - 12 * dt);
+                if (state.hp <= 0) {
+                  scene.remove(en.tether);
+                  endGame();
+                  return;
+                }
+              }
+            }
+          }
+
+          // Close-range Plasma Sword slash against Zombies & Creepers
+          const dPlayer = en.mesh.position.distanceTo(playerGroup.position);
+          if (dPlayer < 2.8 && (en.type === 'zombie' || en.type === 'creeper')) {
+            state.swordSwingTimer = 0.25;
+            AudioFX.slash();
+            spawnExplosion(en.mesh.position, 0x4ade80, 14);
+            state.score += 200;
+            if (en.tether) scene.remove(en.tether);
+            scene.remove(en.mesh);
+            entities.enemies.splice(i, 1);
+            continue;
+          }
+
+          // Bullet hits enemy
+          let enemyKilled = false;
+          for (let j = entities.bullets.length - 1; j >= 0; j--) {
+            const b = entities.bullets[j];
+            if (
+              Math.abs(b.mesh.position.x - en.mesh.position.x) < en.radius &&
+              Math.abs(b.mesh.position.y - (en.mesh.position.y + 1.1)) < 1.35 &&
+              Math.abs(b.mesh.position.z - en.mesh.position.z) < 1.0
+            ) {
+              scene.remove(b.mesh);
+              entities.bullets.splice(j, 1);
+
+              // Shielded zombie blocks light shots until shield breaks or hit with heavy Quad Blasters
+              if (en.type === 'zombie' && en.hasShield && !b.heavy) {
+                en.hp -= 0.5;
+              } else {
+                en.hp -= b.heavy ? 2 : 1;
+              }
+
+              if (en.hp <= 1 && en.zShield) {
+                en.mesh.remove(en.zShield);
+                en.zShield = null;
+                en.hasShield = false;
+              }
+
+              if (en.hp <= 0) {
+                spawnExplosion(en.mesh.position, en.type === 'vampire' ? 0xf43f5e : 0x4ade80, 16);
+                state.score += en.type === 'vampire' ? 300 : 180;
+                if (en.tether) scene.remove(en.tether);
+                scene.remove(en.mesh);
+                entities.enemies.splice(i, 1);
+                enemyKilled = true;
+              }
+              break;
+            }
+          }
+          if (enemyKilled) continue;
+
+          // Direct body collision with enemy
+          if (dPlayer < 1.55) {
+            if (state.shieldActive) {
+              spawnExplosion(en.mesh.position, 0x38bdf8, 18);
+              AudioFX.smash();
+              state.score += 220;
+              state.shieldEnergy = Math.min(100, state.shieldEnergy + 12);
+            } else {
+              spawnExplosion(en.mesh.position, 0xf43f5e, 14);
+              AudioFX.hit();
+              state.hp = Math.max(0, state.hp - 20);
+              state.shake = 0.3;
+            }
+            if (en.tether) scene.remove(en.tether);
+            scene.remove(en.mesh);
+            entities.enemies.splice(i, 1);
+            if (state.hp <= 0) { endGame(); return; }
+            continue;
+          }
+
+          if (en.mesh.position.z > 14) {
+            if (en.tether) scene.remove(en.tether);
+            scene.remove(en.mesh);
+            entities.enemies.splice(i, 1);
+          }
+        }
+
+        hauntWarnEl.style.display = activeHaunt ? 'block' : 'none';
+
+        // Update Pickups
+        for (let i = entities.pickups.length - 1; i >= 0; i--) {
+          const pk = entities.pickups[i];
+          pk.mesh.position.z += forwardSpeed * dt;
+          pk.mesh.rotation.y += 3.2 * dt;
+
+          if (pk.mesh.position.distanceTo(playerGroup.position) < 1.85) {
+            state.weaponLevel = 2;
+            state.shieldEnergy = 100;
+            state.hp = Math.min(100, state.hp + 15);
+            state.score += 250;
+            AudioFX.powerup();
+            showBanner('QUAD BLASTERS + SHIELD MAX!', '#facc15');
+            scene.remove(pk.mesh);
+            entities.pickups.splice(i, 1);
+            continue;
+          }
+          if (pk.mesh.position.z > 14) {
+            scene.remove(pk.mesh);
+            entities.pickups.splice(i, 1);
+          }
+        }
+
+        // Update Particles
+        for (let i = entities.particles.length - 1; i >= 0; i--) {
+          const pt = entities.particles[i];
+          pt.life -= dt;
+          pt.mesh.position.addScaledVector(pt.vel, dt);
+          pt.mesh.scale.setScalar(Math.max(0.01, pt.life * 1.8));
+          if (pt.life <= 0) {
+            scene.remove(pt.mesh);
+            entities.particles.splice(i, 1);
+          }
+        }
+
+        // Camera subtle follow + impact shake
+        if (state.shake > 0) {
+          state.shake = Math.max(0, state.shake - dt * 1.4);
+          camera.position.x = state.curX * 0.25 + (Math.random() - 0.5) * state.shake;
+          camera.position.y = 3.8 + (state.curY - 1.8) * 0.2 + (Math.random() - 0.5) * state.shake;
+        } else {
+          camera.position.x = state.curX * 0.25;
+          camera.position.y = 3.8 + (state.curY - 1.8) * 0.2;
+        }
+
+        // Update Score & HUD
+        state.score += dt * 45 * state.wave;
+        waveValEl.textContent = state.wave;
+        scoreValEl.textContent = Math.floor(state.score).toLocaleString();
+        weaponValEl.textContent = state.weaponLevel >= 2 ? 'QUAD + SWORD' : 'TWIN + SWORD';
+        hpTextEl.textContent = `${Math.ceil(state.hp)}%`;
+        hpBarEl.style.width = `${Math.max(0, state.hp)}%`;
+        shieldTextEl.textContent = `${Math.ceil(state.shieldEnergy)}%`;
+        shieldBarEl.style.width = `${Math.max(0, state.shieldEnergy)}%`;
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
